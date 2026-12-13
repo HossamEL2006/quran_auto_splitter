@@ -2,3 +2,5 @@
 *-checkpoint.ipynb
 .venv/
 downloads/
+*.aup3*
+*.mp3
