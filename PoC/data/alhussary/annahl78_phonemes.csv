@@ -9,8 +9,8 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 8,a,3.587871,3.833616,,,fathah,,,phoneme_audios/008_a.mp3,
 9,ja,3.833616,4.149573,,jim,fathah,,,phoneme_audios/009_ja.mp3,
 10,ko,4.149573,4.649661,fathah,kaf,dammah,,,phoneme_audios/010_ko.mp3,
-11,m,4.649661,5.607302,,mim,sokon (shaddah),,,phoneme_audios/011_m.mp3,
-12,mi,5.607302,6.075386,,mim,kasrah,,mim,phoneme_audios/012_mi.mp3,
+11,m,4.649661,5.607302,,mim,sokon,,,phoneme_audios/011_m.mp3,this phoneme and the next ones are merged (idgham almutamathilayn)
+12,mi,5.607302,6.075386,,mim,kasrah,,mim,phoneme_audios/012_mi.mp3,the result is : it sounds like a mim with shaddah and kasrah (with ghunna)
 13,n-m-iqlab,6.075386,6.833087,,mim,sokon,,,phoneme_audios/013_n-m-iqlab.mp3,iqlab
 14,bo,6.833087,7.214889,,baa,dammah,,,phoneme_audios/014_bo.mp3,
 15,T,7.214889,7.277867,,Taa,,,,phoneme_audios/015_T.mp3,
@@ -67,7 +67,7 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 66,mo,25.042646,25.345498,,mim,dammah,,,phoneme_audios/066_mo.mp3,
 67,s,25.345498,25.843632,,sin,sokon (shaddah),,,phoneme_audios/067_s.mp3,
 68,a,25.843632,26.071773,,,fathah,,,phoneme_audios/068_a.mp3,
-69,m,26.071773,26.409379,,mim,,,,phoneme_audios/069_m.mp3,
+69,m,26.071773,26.409379,,mim,sokon,,,phoneme_audios/069_m.mp3,
 70,3,26.409379,26.778872,,3in,,,fathah,phoneme_audios/070_3.mp3,
 71,a,26.778872,27.041562,,,fathah,,,phoneme_audios/071_a.mp3,
 72,w,27.041562,27.20871,,waw,,,,phoneme_audios/072_w.mp3,
@@ -98,7 +98,7 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 97,m,35.652041,36.153026,,mim,sokon,,,phoneme_audios/097_m.mp3,
 98,t,36.279664,36.331154,,taa,,,,phoneme_audios/098_t.mp3,
 99,a,36.331154,36.609479,taa,,fathah,,,phoneme_audios/099_a.mp3,
-100,sh,36.638703,36.946252,,shin,,,,phoneme_audios/100_sh.mp3,
+100,sh,36.638703,36.946252,,shin,sokon,,,phoneme_audios/100_sh.mp3,
 101,ko,37.227361,37.702402,,kaf,dammah,,,phoneme_audios/101_ko.mp3,
 102,ro,37.843851,40.768632,,raa,,waw,,phoneme_audios/102_ro.mp3,
 103,n,40.768632,41.016607,,non,sokon,,,phoneme_audios/103_n.mp3,
