@@ -57,12 +57,17 @@ HARAKAT = {
     "sokon": SOKON,
 }
 
+# label (in the CSV) of a silent shaddah sound (cf. Notes section in ./validate.ipynb for details)
+# this is used whenever one of these letters has a shaddah on it : ء ب ت د ض ط ك ق
+SILENCE_SHADDAH_CSV = "silence (shaddah)"
+
 HARAKAT_CSV = {
     "fathah": FATHAH,
     "dammah": DAMMAH,
     "kasrah": KASRAH,
     "sokon": SOKON,
     "sokon (shaddah)": SHADDAH,
+    SILENCE_SHADDAH_CSV: SHADDAH,
 }
 
 SHADDAH_HARAKAT = {
@@ -654,6 +659,8 @@ def phonemes_to_phonetic_transcript(path_to_csv):
     reconstructed_transcript = ""
 
     is_last_harakah_shaddah = False
+    # a "silence (shaddah)" row is waiting for the shaddah to be written after the next harakah
+    is_silence_shaddah_pending = False
 
     prev_mildly_heared_sounds = [None, None]
     mildly_heared_sounds = [None, None]
@@ -662,12 +669,17 @@ def phonemes_to_phonetic_transcript(path_to_csv):
     with open(path_to_csv, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for row in reader:
+            raw_harakah = row["harakah"].strip()
+            if raw_harakah == SILENCE_SHADDAH_CSV:
+                # total silence: it is not a sound, so it does not change the neighbouring sounds
+                is_silence_shaddah_pending = True
+                continue
+
             letter = row["letter"].strip()
             letter = LETTERS.get(letter) if letter else None
             madd_letter = row["madd"].strip()
             madd_letter = LETTERS.get(madd_letter) if madd_letter else None
-            harakah = row["harakah"].strip()
-            harakah = HARAKAT_CSV.get(harakah) if harakah else None
+            harakah = HARAKAT_CSV.get(raw_harakah) if raw_harakah else None
 
             prev_mildly_heared_sounds = mildly_heared_sounds
             mildly_heared_sounds = [
@@ -771,6 +783,14 @@ def phonemes_to_phonetic_transcript(path_to_csv):
                 reconstructed_transcript += HARAKAH_OF_MADD_LETTER.get(madd_letter)
                 reconstructed_transcript += madd_letter
                 is_last_harakah_shaddah = False
+
+            # the silence shaddah is written after the harakah of the letter it belongs to
+            if is_silence_shaddah_pending and (harakah or madd_letter):
+                reconstructed_transcript += SHADDAH
+                is_silence_shaddah_pending = False
+
+    if is_silence_shaddah_pending:
+        warnings.warn("A 'silence (shaddah)' row was not followed by a harakah.")
 
     return reconstructed_transcript
 

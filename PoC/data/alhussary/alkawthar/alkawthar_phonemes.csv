@@ -47,7 +47,7 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 46,li,17.960297,18.228024,,lam,kasrah,,,phoneme_audios/046_li.mp3,
 47,r,18.330244,18.434592,,raa,,,fathah,phoneme_audios/047_r.mp3,
 48,a,18.434592,18.657158,,,fathah,,,phoneme_audios/048_a.mp3,
-49,b_shaddah__silence_,18.657158,19.116973,,,,,,phoneme_audios/049_b_shaddah__silence_.mp3,nvm it is actually silence only (I though some b sound could be heared)
+49,b_shaddah__silence_,18.657158,19.116973,,,silence (shaddah),,,phoneme_audios/049_b_shaddah__silence_.mp3,nvm it is actually silence only (I though some b sound could be heared)
 50,bi,19.116973,19.370698,,baa,kasrah,,,phoneme_audios/050_bi.mp3,
 51,k,19.440412,19.517473,,kaf,,,,phoneme_audios/051_k.mp3,
 52,a,19.517473,19.756253,,,fathah,,,phoneme_audios/052_a.mp3,
