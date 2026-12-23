@@ -419,7 +419,11 @@ NO_HARAKAH_LOOKAHEAD = rf"(?![{HARAKAT_REGEX}{SOKON}{SHADDAH}])"
 IDGHAM_LETTERS_REGEX = "".join(re.escape(ch) for ch in NON_SAKINA_IDGHAM_LETTERS)
 
 
-def uthmani_to_imlaei(text: str, add_omitted_sukun: bool = True) -> str:
+def uthmani_to_imlaei(
+    text: str, add_omitted_sukun: bool = True, keep_alif_wasla: bool = False
+) -> str:
+    # keep_alif_wasla=True keeps the alif wasla (ٱ) as is instead of turning it into ا.
+
     # 1. Strip Quranic stop signs and annotation marks
     text = re.sub(f"[{QURANIC_ANNOTATIONS_RANGE}]", "", text)
 
@@ -447,7 +451,6 @@ def uthmani_to_imlaei(text: str, add_omitted_sukun: bool = True) -> str:
 
     # 4. Replace remaining Uthmani characters
     char_map = {
-        ALIF_WASLA: LETTERS["alif"],  # ٱ -> ا
         QURANIC_SUKUN: SOKON,  # ۡ -> ْ
         FARSI_YEH: LETTERS["yaa"],  # ی -> ي
         ARABIC_KEHEH: LETTERS["kaf"],  # ک -> ك
@@ -456,6 +459,8 @@ def uthmani_to_imlaei(text: str, add_omitted_sukun: bool = True) -> str:
         HAMZA_ABOVE_LINE: "",  # ٔ -> removed
         HAMZA_BELOW_LINE: "",  # ٕ -> removed
     }
+    if not keep_alif_wasla:
+        char_map[ALIF_WASLA] = LETTERS["alif"]  # ٱ -> ا
     for uthmani_char, standard_char in char_map.items():
         text = text.replace(uthmani_char, standard_char)
 
@@ -529,6 +534,12 @@ def imlaei_to_phonetic_transcript(
     imlaei_text: str, include_non_sakina_rules: bool = True
 ) -> str:
     txt = imlaei_text
+
+    # alif wasla (ٱ) is only present if `keep_alif_wasla` was set to True in `uthmani_to_imlaei`.
+    # if the alif wasla is followed by lam, remove the wasla symbole.
+    txt = re.sub(rf"{ALIF_WASLA}(?={LAM_REGEX})", LETTERS["alif"], txt)
+    # remove all remaining alif wasla characters.
+    txt = remove_silent_alif(txt)
 
     # explicit the dagger alif (madd) in Allah's name (الله) as a standalone alif
     txt = txt.replace(
