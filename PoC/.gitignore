@@ -4,3 +4,5 @@
 downloads/
 *.aup3*
 *.mp3
+data/**/*.ods
+.vscode/
