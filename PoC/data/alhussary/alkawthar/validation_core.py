@@ -565,6 +565,17 @@ def imlaei_to_phonetic_transcript(
     txt = txt.replace(f"{DAMMATAN}", f"{DAMMAH}{LETTERS['non']}{SOKON}")
     txt = txt.replace(f"{KASRATAN}", f"{KASRAH}{LETTERS['non']}{SOKON}")
 
+    # alif madda
+    # if alif madda comes at the beginning of the word, we replace it with hamzah + alif
+    pattern = rf"(^|\s){re.escape(ALIF_MADDA)}"
+    txt = re.sub(
+        pattern,
+        lambda m: f"{m.group(1)}{STANDALONE_HAMZAH}{LETTERS['alif']}",
+        txt,
+    )
+    # otherwise, replace remaining ALIF_MADDA with a simple alif
+    txt = txt.replace(ALIF_MADDA, LETTERS["alif"])
+
     txt = txt.replace(
         " ", ""
     )  # we remove spaces (so that non-sakina idgham rules can be
