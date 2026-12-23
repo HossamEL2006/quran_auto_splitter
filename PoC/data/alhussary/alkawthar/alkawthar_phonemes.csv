@@ -3,7 +3,7 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 2,s,0.442062,0.589416,,sin,sokon,,,phoneme_audios/002_s.mp3,
 3,m,0.629324,0.844215,,mim,,,kasrah,phoneme_audios/003_m.mp3,
 4,i,0.844215,0.939381,,,kasrah,,,phoneme_audios/004_i.mp3,
-5,l,1.298557,1.36598,,lam,,,,phoneme_audios/005_l.mp3,segmented incorrectly
+5,l,1.298557,1.36598,,lam,sokon (shaddah),,,phoneme_audios/005_l.mp3,segmented incorrectly
 6,a,1.36598,1.824186,,,,alif,,phoneme_audios/006_a.mp3,
 7,h,1.824186,1.935189,,haa,,,kasrah,phoneme_audios/007_h.mp3,
 8,i,1.935189,2.16067,,,kasrah,,,phoneme_audios/008_i.mp3,
@@ -56,9 +56,9 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 55,n,20.193655,20.5123,,non,sokon,,,phoneme_audios/055_n.mp3,
 56,7,20.5123,20.668593,,7aa,,,,phoneme_audios/056_7.mp3,
 57,a,20.668593,20.831397,,,fathah,,,phoneme_audios/057_a.mp3,
-58,r,20.831397,21.010482,,raa,,,,phoneme_audios/058_r.mp3,
+58,r,20.831397,21.010482,,raa,sokon,,,phoneme_audios/058_r.mp3,
 59,i,22.391556,22.632921,,hamzah,kasrah,,,phoneme_audios/059_i.mp3,
-60,n,22.632921,23.526007,,non,,,,phoneme_audios/060_n.mp3,
+60,n,22.632921,23.526007,,non,sokon (shaddah),,,phoneme_audios/060_n.mp3,
 61,a,23.526007,23.753175,,,fathah,,,phoneme_audios/061_a.mp3,
 62,sh,23.786733,23.949364,,shin,,,,phoneme_audios/062_sh.mp3,
 63,a,23.949364,24.576656,,,,alif,,phoneme_audios/063_a.mp3,
@@ -73,6 +73,6 @@ phoneme_id,phoneme_hint,start_time,end_time,prev_heared_letter_or_harakah,letter
 72,l,26.454658,26.856073,,lam,sokon,,,phoneme_audios/072_l.mp3,
 73,a,26.961912,27.298791,,hamzah,fathah,,,phoneme_audios/073_a.mp3,
 74,b_qalqalah,27.345257,27.616308,,baa,sokon,,,phoneme_audios/074_b_qalqalah.mp3,qalqalah
-75,T,27.741509,27.822824,,Taa,,,,phoneme_audios/075_T.mp3,
+75,T,27.741509,27.822824,,taa,,,,phoneme_audios/075_T.mp3,
 76,a,27.822824,28.003525,,,fathah,,,phoneme_audios/076_a.mp3,
 77,r,28.003525,28.197134,,raa,sokon,,,phoneme_audios/077_r.mp3,
