@@ -11,9 +11,6 @@ import warnings
 from IPython.display import HTML, display
 from rapidfuzz.distance import Levenshtein
 
-# theme
-DARK_MODE = False  # True if your IDE is on dark mode, False if light mode
-
 FATHAH = "\u064e"  # َ  (U+064E)
 DAMMAH = "\u064f"  # ُ  (U+064F)
 KASRAH = "\u0650"  # ِ  (U+0650)
@@ -244,12 +241,26 @@ SOFT_RED_BG = "rgba(255, 129, 130, 0.25)"
 BRIGHT_GREEN = "#88e788"
 BRIGHT_RED = "#d93025"
 
-# used colors
-TEXT_COLOR = LIGHT_GREY if DARK_MODE else DARK_GREY
-GREEN1 = MINT_GREEN if DARK_MODE else FOREST_GREEN  # text color
-GREEN2 = TRANSLUCENT_GREEN if DARK_MODE else SOFT_GREEN_BG  # background tint
-RED1 = CORAL_RED if DARK_MODE else CRIMSON_RED  # text color
-RED2 = TRANSLUCENT_RED if DARK_MODE else SOFT_RED_BG  # background tint
+# color palettes
+LIGHT_MODE_PALETTE = {
+    "text": DARK_GREY,
+    "green_text": FOREST_GREEN,
+    "green_background": SOFT_GREEN_BG,
+    "red_text": CRIMSON_RED,
+    "red_background": SOFT_RED_BG,
+    "bright_green": BRIGHT_GREEN,
+    "bright_red": BRIGHT_RED,
+}
+
+DARK_MODE_PALETTE = {
+    "text": LIGHT_GREY,
+    "green_text": MINT_GREEN,
+    "green_background": TRANSLUCENT_GREEN,
+    "red_text": CORAL_RED,
+    "red_background": TRANSLUCENT_RED,
+    "bright_green": BRIGHT_GREEN,
+    "bright_red": BRIGHT_RED,
+}
 
 ## Utils
 
@@ -308,7 +319,15 @@ def print_readable_diff(a, b):
 ### HTML display
 
 
-def render_html_arabic(text: str, color: str = TEXT_COLOR, font_size: int = 32):
+def render_html_arabic(
+    text: str,
+    color: str | None = None,
+    font_size: int = 32,
+    dark_mode: bool = False,
+):
+    palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
+    color = color or palette["text"]
+
     display(
         HTML(f"""
     <div dir="rtl" lang="ar" style="color: {color}; font-size: {font_size}px; font-family: 'Amiri', 'Noto Naskh Arabic', serif; line-height: 2;">
@@ -318,28 +337,29 @@ def render_html_arabic(text: str, color: str = TEXT_COLOR, font_size: int = 32):
     )
 
 
-def render_colored_arabic_diff(a: str, b: str):
+def render_colored_arabic_diff(a: str, b: str, dark_mode: bool = False):
+    palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
     parts = []
 
     for tag, i1, i2, j1, j2 in Levenshtein.opcodes(a, b):
         if tag == "equal":
             parts.append(
-                f'<span style="color:{TEXT_COLOR};">{html.escape(b[j1:j2])}</span>'
+                f'<span style="color:{palette["text"]};">{html.escape(b[j1:j2])}</span>'
             )
         elif tag == "insert":
             parts.append(
-                f'<span style="color:{BRIGHT_GREEN}; font-weight:bold;">{html.escape(b[j1:j2])}</span>'
+                f'<span style="color:{palette["bright_green"]}; font-weight:bold;">{html.escape(b[j1:j2])}</span>'
             )
         elif tag == "delete":
             parts.append(
-                f'<span style="color:{BRIGHT_RED}; font-weight:bold;">{html.escape(a[i1:i2])}</span>'
+                f'<span style="color:{palette["bright_red"]}; font-weight:bold;">{html.escape(a[i1:i2])}</span>'
             )
         elif tag == "replace":
             parts.append(
-                f'<span style="color:{BRIGHT_RED}; font-weight:bold;">{html.escape(a[i1:i2])}</span>'
+                f'<span style="color:{palette["bright_red"]}; font-weight:bold;">{html.escape(a[i1:i2])}</span>'
             )
             parts.append(
-                f'<span style="color:{BRIGHT_GREEN}; font-weight:bold;">{html.escape(b[j1:j2])}</span>'
+                f'<span style="color:{palette["bright_green"]}; font-weight:bold;">{html.escape(b[j1:j2])}</span>'
             )
 
     display(
@@ -351,7 +371,8 @@ def render_colored_arabic_diff(a: str, b: str):
     )
 
 
-def render_ide_style_arabic_diff(a: str, b: str):
+def render_ide_style_arabic_diff(a: str, b: str, dark_mode: bool = False):
+    palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
     parts = []
 
     # Shared base style: padding gives breathing room for diacritics without breaking cursive flow
@@ -360,31 +381,31 @@ def render_ide_style_arabic_diff(a: str, b: str):
     for tag, i1, i2, j1, j2 in Levenshtein.opcodes(a, b):
         if tag == "equal":
             parts.append(
-                f'<span style="color: {TEXT_COLOR};">{html.escape(b[j1:j2])}</span>'
+                f'<span style="color: {palette["text"]};">{html.escape(b[j1:j2])}</span>'
             )
 
         elif tag == "insert":
             # Soft green tint + high-contrast green text
             parts.append(
-                f'<span style="{base} background-color: {GREEN2}; color: {GREEN1};">'
+                f'<span style="{base} background-color: {palette["green_background"]}; color: {palette["green_text"]};">'
                 f"{html.escape(b[j1:j2])}</span>"
             )
 
         elif tag == "delete":
             # Soft red tint + high-contrast red text (avoid line-through so diacritics stay legible)
             parts.append(
-                f'<span style="{base} background-color: {RED2}; color: {RED1}; opacity: 0.85;">'
+                f'<span style="{base} background-color: {palette["red_background"]}; color: {palette["red_text"]}; opacity: 0.85;">'
                 f"{html.escape(a[i1:i2])}</span>"
             )
 
         elif tag == "replace":
             # Show replacement as old (red) -> new (green) for instant clarity
             parts.append(
-                f'<span style="{base} background-color: {RED2}; color: {RED1}; opacity: 0.85;">'
+                f'<span style="{base} background-color: {palette["red_background"]}; color: {palette["red_text"]}; opacity: 0.85;">'
                 f"{html.escape(a[i1:i2])}</span>"
             )
             parts.append(
-                f'<span style="{base} background-color: {GREEN2}; color: {GREEN1}; margin-right: 2px;">'
+                f'<span style="{base} background-color: {palette["green_background"]}; color: {palette["green_text"]}; margin-right: 2px;">'
                 f"{html.escape(b[j1:j2])}</span>"
             )
 
@@ -397,16 +418,19 @@ def render_ide_style_arabic_diff(a: str, b: str):
     )
 
 
-def render_letters_without_harakat(text, font_size: int = 32):
+def render_letters_without_harakat(
+    text, font_size: int = 32, dark_mode: bool = False
+):
+    palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
     # display html of the text, but color in red all letters without harakat
     parts = []
     for i, char in enumerate(text):
         next_char = text[i + 1] if i + 1 < len(text) else None
         is_char_letter = char in LETTERS.values() or char in EXTENDED_LETTERS.values()
         is_next_char_harakah = next_char in ALL_HARAKAT
-        color = TEXT_COLOR  # default color for letters with harakat
+        color = palette["text"]  # default color for letters with harakat
         if is_char_letter and not is_next_char_harakah:
-            color = BRIGHT_RED  # red for letters without harakat
+            color = palette["bright_red"]  # red for letters without harakat
         parts.append(f'<span style="color: {color};">{html.escape(char)}</span>')
 
     display(
@@ -799,13 +823,14 @@ def phonemes_to_phonetic_transcript(path_to_csv):
 
 
 def compare_transcripts(
-    reconstructed_transcript, true_phonetic_transcript, style="simple"
+    reconstructed_transcript, true_phonetic_transcript, style="simple", dark_mode=False
 ):
     """
     Compare two phonetic transcripts and render the differences in a visually appealing way.
     reconstructed_transcript: The phonetic transcript reconstructed from the CSV file.
     true_phonetic_transcript: The phonetic transcript generated from the verse.
     style: The style of rendering the differences. Options are "simple" or "ide".
+    dark_mode: True if your IDE is on dark mode, False if light mode.
     """
 
     render_diff_function = (
@@ -815,13 +840,17 @@ def compare_transcripts(
     )
 
     print("Reconstructed phonetic transcript from CSV:")
-    render_html_arabic(reconstructed_transcript, color=f"{TEXT_COLOR}", font_size=32)
+    render_html_arabic(reconstructed_transcript, font_size=32, dark_mode=dark_mode)
 
     print("Generated phonetic transcript from verse:")
-    render_html_arabic(true_phonetic_transcript, color=f"{TEXT_COLOR}", font_size=32)
+    render_html_arabic(true_phonetic_transcript, font_size=32, dark_mode=dark_mode)
 
     print("Changes to make to the CSV-reconstructed transcript to match the verse one:")
-    render_diff_function(reconstructed_transcript, true_phonetic_transcript)
+    render_diff_function(
+        reconstructed_transcript, true_phonetic_transcript, dark_mode=dark_mode
+    )
 
     print("Changes to make to the verse transcript to match the CSV-reconstructed one:")
-    render_diff_function(true_phonetic_transcript, reconstructed_transcript)
+    render_diff_function(
+        true_phonetic_transcript, reconstructed_transcript, dark_mode=dark_mode
+    )
