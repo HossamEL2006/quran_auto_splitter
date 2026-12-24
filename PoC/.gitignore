@@ -6,3 +6,4 @@ downloads/
 *.mp3
 data/**/*.ods
 __pycache__/
+__marimo__/
