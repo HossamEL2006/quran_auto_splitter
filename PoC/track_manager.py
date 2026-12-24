@@ -90,7 +90,7 @@ def _(DATA_DIR, download_mp3, get_selected_track, is_track, mo, yt_dlp):
             )
         )
     mo.vstack([*messages, mo.audio(mp3_path)])
-    return mp3_path, project, track_dir
+    return mp3_path, project, reciter, track_dir
 
 
 @app.cell(column=0)
@@ -163,7 +163,7 @@ def _(Path, csv_file, mo, ods_file):
 
 
 @app.cell(column=0)
-def _(Path, csv_button, csv_file, export_csv, mo, ods_file):
+def _(Path, csv_button, csv_file, export_csv, mo, ods_file, project, reciter):
     if csv_button.value:
         try:
             export_csv(Path(ods_file), Path(csv_file))
@@ -174,7 +174,11 @@ def _(Path, csv_button, csv_file, export_csv, mo, ods_file):
     mo.md(f"""
     ✅ Labels exported to `{Path(csv_file).name}`.
 
-    **Next:** run the validation script on this track.
+    **Next:** validate the labels. Run this from the `PoC` folder:
+
+    ```powershell
+    uv run marimo edit validate.py -- --track {reciter}/{project}
+    ```
     """)
 
 

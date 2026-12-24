@@ -85,11 +85,10 @@ def _(
     as_readable_string,
     normalize_arabic,
     phonemes_to_phonetic_transcript,
-    true_phonetic_transcript,
 ):
     reconstructed_transcript = phonemes_to_phonetic_transcript(CSV_FILE)
     reconstructed_transcript = normalize_arabic(reconstructed_transcript)
-    print(as_readable_string(true_phonetic_transcript))
+    print(as_readable_string(reconstructed_transcript))
     return (reconstructed_transcript,)
 
 
