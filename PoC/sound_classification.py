@@ -4,16 +4,18 @@ __generated_with = "0.26.1"
 app = marimo.App(width="columns")
 
 
-@app.cell(hide_code=True)
+@app.cell(column=0, hide_code=True)
 def _(mo):
     mo.md(r"""
     # Sound classification using MFCCs
 
     ## Main
+
+    ### Data exploration
     """)
 
 
-@app.cell(column=0)
+@app.cell
 def _():
     import marimo as mo
 
@@ -49,14 +51,30 @@ def _():
     }
     MIN_GAP = 0.1  # seconds
 
+    MADD_LETTERS = ("alif", "waw", "yaa")
+    MAIN_THREE_HARAKAT = ("fathah", "dammah", "kasrah")
+
     SAMPLE_RATE = 22050
     # Arguments of librosa.feature.melspectrogram: 23 ms frames, every 10 ms
     MEL_SETTINGS = {"n_fft": 512, "hop_length": 220, "n_mels": 40, "fmin": 0, "fmax": 8000}
     # Energy below this is treated as silence (-60 dB)
     SILENCE_POWER = 1e-6
+    MFCC_COUNT = 13
+    MFCC_COLUMNS = [f"c{i}" for i in range(MFCC_COUNT)]
 
     TRACK_COLORS = {"alhussary/alkawthar": "#257de0", "alhussary/annahl78": "#f47230"}
-    return CATEGORIES, MEL_SETTINGS, MIN_GAP, SAMPLE_RATE, TRACKS
+    return (
+        CATEGORIES,
+        MADD_LETTERS,
+        MAIN_THREE_HARAKAT,
+        MEL_SETTINGS,
+        MFCC_COLUMNS,
+        MFCC_COUNT,
+        MIN_GAP,
+        SAMPLE_RATE,
+        SILENCE_POWER,
+        TRACKS,
+    )
 
 
 @app.cell
@@ -89,8 +107,17 @@ def _(CATEGORIES, find_gaps, get_category, pd, segments):
 
 
 @app.cell
-def _(audios, get_frames, segments, segments_by_category):
+def _(
+    MFCC_COLUMNS,
+    audios,
+    get_frames,
+    np,
+    segments,
+    segments_by_category,
+    track_mfccs,
+):
     frames = get_frames(audios, segments, segments_by_category)
+    frames[MFCC_COLUMNS] = np.concatenate([track_mfccs(track) for track in audios])
     frames.columns
     return (frames,)
 
@@ -108,8 +135,6 @@ def _(CATEGORIES, TRACKS, merge_segments, mo):
         ]
     )
 
-    return
-
 
 @app.cell
 def _(CATEGORIES, TRACKS, merge_frames, mo):
@@ -126,6 +151,91 @@ def _(CATEGORIES, TRACKS, merge_frames, mo):
 
 
 @app.cell(column=1, hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### Vowel classification
+
+    #### Madd letters
+    """)
+
+
+@app.cell
+def _(MADD_LETTERS, TRACKS, frame_mfccs, mo, np, plt, select_frames):
+    _stacked = []
+
+    _n = 40
+
+    for _madd_letter in MADD_LETTERS:
+        _stacked.append(mo.md(_madd_letter))
+        _selected = select_frames(lambda letter, harakah, madd: madd == _madd_letter, TRACKS, _n)
+        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.time) for frame in _selected.itertuples()], axis=1)
+        _plot = plt.matshow(_mfcc_matrix, origin="lower", cmap="coolwarm", vmin=-50, vmax=50)
+        _stacked.append(_plot)
+
+    mo.vstack(_stacked)
+
+
+@app.cell
+def _(mo, plot_mfcc_pca_2d):
+    _pca = plot_mfcc_pca_2d(lambda row: row.madd)
+    mo.vstack([_pca["figure"], _pca["info"]])
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### Harakat
+    """)
+
+
+@app.cell
+def _(MAIN_THREE_HARAKAT, TRACKS, frame_mfccs, mo, np, plt, select_frames):
+    _stacked = []
+
+    _n = 40
+
+    for _harakah in MAIN_THREE_HARAKAT:
+        _stacked.append(mo.md(_harakah))
+        _selected = select_frames(lambda letter, harakah, madd: harakah == _harakah, TRACKS, _n)
+        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.time) for frame in _selected.itertuples()], axis=1)
+        _plot = plt.matshow(_mfcc_matrix, origin="lower", cmap="coolwarm", vmin=-50, vmax=50)
+        _stacked.append(_plot)
+
+    mo.vstack(_stacked)
+
+
+@app.cell
+def _(MAIN_THREE_HARAKAT, mo, plot_mfcc_pca_2d):
+    _pca = plot_mfcc_pca_2d(lambda row: row.harakah if row.harakah in MAIN_THREE_HARAKAT else None)
+    mo.vstack([_pca["figure"], _pca["info"]])
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    #### Combined madd letters and harakat
+    """)
+
+
+@app.cell
+def _(mo, plot_mfcc_pca_2d):
+    _groups = {
+        "alif": "alif + fathah", "fathah": "alif + fathah",
+        "waw": "waw + dammah", "dammah": "waw + dammah",
+        "yaa": "yaa + kasrah", "kasrah": "yaa + kasrah",
+    }
+    _pca = plot_mfcc_pca_2d(lambda row: _groups.get(row.madd) or _groups.get(row.harakah))
+    mo.vstack([_pca["figure"], _pca["info"]])
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    PCA has no access to the row labels, and reducing the data to two dimensions loses a lot of information. Yet the categories still look well separated, with only slight overlap.
+    """)
+
+
+@app.cell(column=2, hide_code=True)
 def _(mo):
     mo.md(r"""
     ## Utils
@@ -241,7 +351,38 @@ def _(MEL_SETTINGS, SAMPLE_RATE, np, pd):
     return (get_frames,)
 
 
-@app.cell(column=2, hide_code=True)
+@app.cell
+def _(
+    MEL_SETTINGS,
+    MFCC_COUNT,
+    SAMPLE_RATE,
+    SILENCE_POWER,
+    audios,
+    librosa,
+    np,
+):
+    def _to_mfccs(samples: np.ndarray, center: bool) -> np.ndarray:
+        power = librosa.feature.melspectrogram(y=samples, sr=SAMPLE_RATE, center=center, **MEL_SETTINGS)
+        decibels = librosa.power_to_db(power, amin=SILENCE_POWER, top_db=None)
+        return librosa.feature.mfcc(S=decibels, n_mfcc=MFCC_COUNT).T
+
+
+    def frame_mfccs(track: str, time: float) -> np.ndarray:
+        """Returns the MFCCs of the frame centered on `time` (s)."""
+        center = round(time * SAMPLE_RATE)
+        # Zeros on both sides, so that the first and last frames are complete
+        padded = np.pad(audios[track], MEL_SETTINGS["n_fft"] // 2)
+        return _to_mfccs(padded[center : center + MEL_SETTINGS["n_fft"]], center=False)[0]
+
+
+    def track_mfccs(track: str) -> np.ndarray:
+        """Returns the MFCCs of all the frames of a track at once: (frames, 13)."""
+        return _to_mfccs(audios[track], center=True)
+
+    return frame_mfccs, track_mfccs
+
+
+@app.cell(column=3, hide_code=True)
 def _(mo):
     mo.md(r"""
     ## UI and Debugging
@@ -301,6 +442,18 @@ def _(
         return mo.audio(np.clip(np.concatenate(clips), -1, 1), rate=SAMPLE_RATE, normalize=False)
 
 
+    def _find_frames(sound: str | Callable) -> pd.DataFrame:
+        if callable(sound):
+            labeled = frames[["letter", "harakah", "madd"]].notna().any(axis=1)
+            return _get_matching(frames[labeled], sound)
+        return frames[frames["category"] == sound]
+
+
+    def select_frames(sound: str | Callable, tracks: list[str], n: int) -> pd.DataFrame:
+        """Returns `n` different random frames of a sound (all of them if there are fewer)."""
+        return _pick(_find_frames(sound), tracks, scramble=True, max_count=n)
+
+
     def merge_segments(
         sound: str | Callable, tracks: list[str], scramble: bool = False, max_count: int | None = None
     ) -> mo.Html:
@@ -323,22 +476,85 @@ def _(
         sound: str | Callable, tracks: list[str], scramble: bool = False, max_count: int | None = None
     ) -> mo.Html:
         """Same as `merge_segments`, but with frames."""
-        if callable(sound):
-            labeled = frames[["letter", "harakah", "madd"]].notna().any(axis=1)
-            rows = _get_matching(frames[labeled], sound)
-        else:
-            rows = frames[frames["category"] == sound]
-        rows = _pick(rows, tracks, scramble, max_count)
+        rows = _pick(_find_frames(sound), tracks, scramble, max_count)
 
         # Frames overlap, so only the 10 ms around the center are used. Otherwise each sound would be heard twice
         half_hop = MEL_SETTINGS["hop_length"] // 2
         centers = [(row.track, round(row.time * SAMPLE_RATE)) for row in rows.itertuples()]
         return _play([audios[track][max(center - half_hop, 0) : center + half_hop] for track, center in centers])
 
-    return merge_frames, merge_segments
+    return merge_frames, merge_segments, select_frames
 
 
-@app.cell(column=3, hide_code=True)
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### What `plot_mfcc_pca_2d` does
+
+    1. **Group:** call `get_label` on every frame, and keep only the frames that got a group.
+    2. **Take the MFCCs** of these frames: 13 numbers each.
+    3. **Standardize** each coefficient (z-score: zero mean, unit variance) over all the frames, so that `c0` doesn't dominate the variance.
+    4. **PCA** (unsupervised, computed with SVD): project the 13 MFCCs onto the 2 principal components, the orthogonal directions of maximum variance.
+    5. **Draw:** one point per frame, one color per group, one shape per track.
+    """)
+
+
+@app.cell
+def _(Callable, MFCC_COLUMNS, TRACKS, frames, np, pd, plt):
+    def plot_mfcc_pca_2d(get_label: Callable) -> dict:
+        """Reduces the MFCCs of the frames to 2 features with PCA, and draws them with one color per group.
+
+        `get_label` takes a row of `frames` and returns the name of its group, or None (or NaN) to leave it out.
+        """
+        labels = pd.Series([get_label(row) for row in frames.itertuples()], index=frames.index, dtype=object)
+        included = labels.notna()
+        if not included.any():
+            raise ValueError("No frame was given a group")
+        points = frames[included].assign(label=labels[included])
+        values = frames.loc[included, MFCC_COLUMNS].to_numpy()
+
+        # Standardize each coefficient (z-score: zero mean, unit variance) over all the frames,
+        # so that c0 doesn't dominate the variance
+        scaled = (values - values.mean(axis=0)) / values.std(axis=0)
+
+        # Unsupervised PCA (computed with SVD): project the 13 MFCCs onto the 2 principal components,
+        # the orthogonal directions of maximum variance
+        _, spreads, directions = np.linalg.svd(scaled, full_matrices=False)
+        points[["feature_1", "feature_2"]] = scaled @ directions[:2].T
+        shares = spreads**2 / (spreads**2).sum()
+        lost = 1 - shares[:2].sum()
+
+        colors = dict(zip(points["label"].unique(), plt.get_cmap("tab10").colors))
+        markers = dict(zip(TRACKS, "ox"))
+        fig, ax = plt.subplots(figsize=(9, 6))
+        for (label, track), group in points.groupby(["label", "track"], sort=False):
+            ax.scatter(
+                group["feature_1"], group["feature_2"], s=16, alpha=0.7,
+                color=colors[label], marker=markers[track], label=f"{label} ({track})",
+            )
+        ax.set(
+            title=f"{lost:.0%} of information lost after PCA",
+            xlabel=f"Feature 1 ({shares[0]:.0%} information kept)",
+            ylabel=f"Feature 2 ({shares[1]:.0%} information kept)",
+        )
+        ax.legend()
+        plt.close(fig)
+
+        return {
+            "figure": fig,
+            "points": points,
+            "info": {
+                "information lost": f"{lost:.1%}",
+                "information kept by each feature": [f"{share:.1%}" for share in shares[:2]],
+                "frames": len(points),
+                "frames per group": points["label"].value_counts().to_dict(),
+            },
+        }
+
+    return (plot_mfcc_pca_2d,)
+
+
+@app.cell(column=4, hide_code=True)
 def _(mo):
     mo.md(r"""
     ## Cheat Sheet
@@ -364,6 +580,13 @@ def _(mo):
     df[(df["a"] == "x") & (df["n"] > 2)]  # and: &   or: |   not: ~
     df[df["a"].isin(["x", "y"])]          # one of several values
     df[df["b"].notna()]                   # not empty
+    ```
+
+    ### Matplotlib
+
+    ```python
+    # Draw a matrix as a spectrogram: blue is negative, red is positive
+    plt.matshow(m, origin="lower", cmap="coolwarm", vmin=-50, vmax=50)
     ```
     """)
 
