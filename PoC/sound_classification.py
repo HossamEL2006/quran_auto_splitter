@@ -25,14 +25,13 @@ def _():
 @app.cell
 def _():
     from collections.abc import Callable
-    from pathlib import Path
 
     import librosa
     import matplotlib.pyplot as plt
     import numpy as np
     import pandas as pd
 
-    return Callable, Path, librosa, np, pd, plt
+    return Callable, librosa, np, pd, plt
 
 
 @app.cell
@@ -57,12 +56,11 @@ def _():
     SAMPLE_RATE = 22050
     # Arguments of librosa.feature.melspectrogram: 23 ms frames, every 10 ms
     MEL_SETTINGS = {"n_fft": 512, "hop_length": 220, "n_mels": 40, "fmin": 0, "fmax": 8000}
-    # Energy below this is treated as silence (-60 dB)
+    # Minimum energy when converting to decibels (-60 dB)
     SILENCE_POWER = 1e-6
     MFCC_COUNT = 13
     MFCC_COLUMNS = [f"c{i}" for i in range(MFCC_COUNT)]
-
-    TRACK_COLORS = {"alhussary/alkawthar": "#257de0", "alhussary/annahl78": "#f47230"}
+    NORMALIZED_MFCC_COLUMNS = [f"{column}_normalized" for column in MFCC_COLUMNS]
     return (
         CATEGORIES,
         MADD_LETTERS,
@@ -71,6 +69,7 @@ def _():
         MFCC_COLUMNS,
         MFCC_COUNT,
         MIN_GAP,
+        NORMALIZED_MFCC_COLUMNS,
         SAMPLE_RATE,
         SILENCE_POWER,
         TRACKS,
@@ -90,9 +89,9 @@ def _(segments):
 
 @app.cell
 def _(audios, plt):
-    fig, ax = plt.subplots(figsize=(10, 2))
-    ax.plot(audios["alhussary/alkawthar"])
-    fig
+    _fig, _ax = plt.subplots(figsize=(10, 2))
+    _ax.plot(audios["alhussary/alkawthar"])
+    _fig
 
 
 @app.cell
@@ -109,6 +108,7 @@ def _(CATEGORIES, find_gaps, get_category, pd, segments):
 @app.cell
 def _(
     MFCC_COLUMNS,
+    NORMALIZED_MFCC_COLUMNS,
     audios,
     get_frames,
     np,
@@ -118,6 +118,12 @@ def _(
 ):
     frames = get_frames(audios, segments, segments_by_category)
     frames[MFCC_COLUMNS] = np.concatenate([track_mfccs(track) for track in audios])
+
+    # Cepstral mean normalization: subtract from each frame the average of the labeled frames of its track
+    _labeled = frames[["letter", "harakah", "madd"]].notna().any(axis=1)
+    _averages = frames[_labeled].groupby("track")[MFCC_COLUMNS].mean()
+    frames[NORMALIZED_MFCC_COLUMNS] = frames[MFCC_COLUMNS] - _averages.loc[frames["track"]].to_numpy()
+
     frames.columns
     return (frames,)
 
@@ -150,10 +156,35 @@ def _(CATEGORIES, TRACKS, merge_frames, mo):
     )
 
 
+@app.cell
+def _(TRACKS, merge_frames, mo):
+    _groups = {
+        "alif + fathah": ("alif", "fathah"),
+        "waw + dammah": ("waw", "dammah"),
+        "yaa + kasrah": ("yaa", "kasrah"),
+    }
+    mo.vstack(
+        [
+            item
+            for _name, (_madd, _harakah) in _groups.items()
+            for item in (
+                mo.md(f"All {_name} frames:"),
+                merge_frames(
+                    lambda letter, harakah, madd: madd == _madd or harakah == _harakah,
+                    TRACKS,
+                    scramble=True,
+                ),
+            )
+        ]
+    )
+
+
 @app.cell(column=1, hide_code=True)
 def _(mo):
     mo.md(r"""
-    ### Vowel classification
+    ## Vowel classification
+
+    ### Without normalization
 
     #### Madd letters
     """)
@@ -168,7 +199,7 @@ def _(MADD_LETTERS, TRACKS, frame_mfccs, mo, np, plt, select_frames):
     for _madd_letter in MADD_LETTERS:
         _stacked.append(mo.md(_madd_letter))
         _selected = select_frames(lambda letter, harakah, madd: madd == _madd_letter, TRACKS, _n)
-        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.time) for frame in _selected.itertuples()], axis=1)
+        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.center_time) for frame in _selected.itertuples()], axis=1)
         _plot = plt.matshow(_mfcc_matrix, origin="lower", cmap="coolwarm", vmin=-50, vmax=50)
         _stacked.append(_plot)
 
@@ -176,8 +207,8 @@ def _(MADD_LETTERS, TRACKS, frame_mfccs, mo, np, plt, select_frames):
 
 
 @app.cell
-def _(mo, plot_mfcc_pca_2d):
-    _pca = plot_mfcc_pca_2d(lambda row: row.madd)
+def _(mo, plot_frames_pca_2d):
+    _pca = plot_frames_pca_2d(lambda row: row.madd)
     mo.vstack([_pca["figure"], _pca["info"]])
 
 
@@ -197,7 +228,7 @@ def _(MAIN_THREE_HARAKAT, TRACKS, frame_mfccs, mo, np, plt, select_frames):
     for _harakah in MAIN_THREE_HARAKAT:
         _stacked.append(mo.md(_harakah))
         _selected = select_frames(lambda letter, harakah, madd: harakah == _harakah, TRACKS, _n)
-        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.time) for frame in _selected.itertuples()], axis=1)
+        _mfcc_matrix = np.stack([frame_mfccs(frame.track, frame.center_time) for frame in _selected.itertuples()], axis=1)
         _plot = plt.matshow(_mfcc_matrix, origin="lower", cmap="coolwarm", vmin=-50, vmax=50)
         _stacked.append(_plot)
 
@@ -205,8 +236,8 @@ def _(MAIN_THREE_HARAKAT, TRACKS, frame_mfccs, mo, np, plt, select_frames):
 
 
 @app.cell
-def _(MAIN_THREE_HARAKAT, mo, plot_mfcc_pca_2d):
-    _pca = plot_mfcc_pca_2d(lambda row: row.harakah if row.harakah in MAIN_THREE_HARAKAT else None)
+def _(MAIN_THREE_HARAKAT, mo, plot_frames_pca_2d):
+    _pca = plot_frames_pca_2d(lambda row: row.harakah if row.harakah in MAIN_THREE_HARAKAT else None)
     mo.vstack([_pca["figure"], _pca["info"]])
 
 
@@ -218,13 +249,13 @@ def _(mo):
 
 
 @app.cell
-def _(mo, plot_mfcc_pca_2d):
+def _(mo, plot_frames_pca_2d):
     _groups = {
         "alif": "alif + fathah", "fathah": "alif + fathah",
         "waw": "waw + dammah", "dammah": "waw + dammah",
         "yaa": "yaa + kasrah", "kasrah": "yaa + kasrah",
     }
-    _pca = plot_mfcc_pca_2d(lambda row: _groups.get(row.madd) or _groups.get(row.harakah))
+    _pca = plot_frames_pca_2d(lambda row: _groups.get(row.madd) or _groups.get(row.harakah))
     mo.vstack([_pca["figure"], _pca["info"]])
 
 
@@ -233,6 +264,38 @@ def _(mo):
     mo.md(r"""
     PCA has no access to the row labels, and reducing the data to two dimensions loses a lot of information. Yet the categories still look well separated, with only slight overlap.
     """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### With normalization
+    """)
+
+
+@app.cell
+def _(MAIN_THREE_HARAKAT, NORMALIZED_MFCC_COLUMNS, mo, plot_frames_pca_2d):
+    # The same 3 plots, with the normalized MFCCs
+    _groups = {
+        "alif": "alif + fathah", "fathah": "alif + fathah",
+        "waw": "waw + dammah", "dammah": "waw + dammah",
+        "yaa": "yaa + kasrah", "kasrah": "yaa + kasrah",
+    }
+    _plots = {
+        "Madd letters": lambda row: row.madd,
+        "Harakat": lambda row: row.harakah if row.harakah in MAIN_THREE_HARAKAT else None,
+        "Combined": lambda row: _groups.get(row.madd) or _groups.get(row.harakah),
+    }
+    mo.vstack(
+        [
+            item
+            for _name, _get_label in _plots.items()
+            for item in (
+                mo.md(f"**{_name}, normalized:**"),
+                plot_frames_pca_2d(_get_label, NORMALIZED_MFCC_COLUMNS)["figure"],
+            )
+        ]
+    )
 
 
 @app.cell(column=2, hide_code=True)
@@ -293,7 +356,7 @@ def _(CATEGORIES, pd):
             # Otherwise it must be a "silence (shaddah)"
             # Because other values that the "harakah" field takes must be paired with a consonant
             return "Vowel" if has_vowel else "Silence"
-        if has_vowel: # If the row had a letter and a consonant
+        if has_vowel: # If the row had a consonant and a vowel
             return None # Return None (could be improved by splitting the audio into 2 parts)
         return next(
             # loop through (category, its_sounds), and return the first matching category
@@ -324,7 +387,7 @@ def _(MEL_SETTINGS, SAMPLE_RATE, np, pd):
                 pd.DataFrame(
                     {
                         "track": track,
-                        "time": times,
+                        "center_time": times,
                         "start_time": (times - half_frame).clip(0, duration),
                         "end_time": (times + half_frame).clip(0, duration),
                         "category": None,
@@ -337,8 +400,8 @@ def _(MEL_SETTINGS, SAMPLE_RATE, np, pd):
         def is_inside(row) -> pd.Series:
             return (
                 (frames["track"] == row.track)
-                & (frames["time"] >= row.start_time)
-                & (frames["time"] < row.end_time)
+                & (frames["center_time"] >= row.start_time)
+                & (frames["center_time"] < row.end_time)
             )
 
         for row in segments.itertuples():
@@ -390,19 +453,11 @@ def _(mo):
 
 
 @app.cell
-def _(Path, mo):
-    def play_audio(path: str | Path) -> mo.Html:
-        """Audio player for an mp3 file."""
-        return mo.audio(Path(path))
-
-    return
-
-
-@app.cell
 def _(SAMPLE_RATE, audios, mo, np):
-    def play_segment(track: str, start: float, end: float) -> mo.Html:
-        """Audio player for the part of a track between two times, in seconds."""
-        samples = audios[track][int(start * SAMPLE_RATE) : int(end * SAMPLE_RATE)]
+    def play_track(track: str, start: float = 0, end: float | None = None) -> mo.Html:
+        """Audio player for a track, or only for the part between two times (s)."""
+        end_sample = None if end is None else int(end * SAMPLE_RATE)
+        samples = audios[track][int(start * SAMPLE_RATE) : end_sample]
         # Without normalize=False, quiet parts would be played as loud as the others.
         # It only accepts samples between -1 and 1, and a few peaks of annahl78 are slightly above.
         return mo.audio(np.clip(samples, -1, 1), rate=SAMPLE_RATE, normalize=False)
@@ -480,7 +535,7 @@ def _(
 
         # Frames overlap, so only the 10 ms around the center are used. Otherwise each sound would be heard twice
         half_hop = MEL_SETTINGS["hop_length"] // 2
-        centers = [(row.track, round(row.time * SAMPLE_RATE)) for row in rows.itertuples()]
+        centers = [(row.track, round(row.center_time * SAMPLE_RATE)) for row in rows.itertuples()]
         return _play([audios[track][max(center - half_hop, 0) : center + half_hop] for track, center in centers])
 
     return merge_frames, merge_segments, select_frames
@@ -489,35 +544,37 @@ def _(
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ### What `plot_mfcc_pca_2d` does
+    ### What `plot_frames_pca_2d` does
 
     1. **Group:** call `get_label` on every frame, and keep only the frames that got a group.
-    2. **Take the MFCCs** of these frames: 13 numbers each.
-    3. **Standardize** each coefficient (z-score: zero mean, unit variance) over all the frames, so that `c0` doesn't dominate the variance.
-    4. **PCA** (unsupervised, computed with SVD): project the 13 MFCCs onto the 2 principal components, the orthogonal directions of maximum variance.
+    2. **Take the chosen columns** of these frames (`columns`): by default the 13 original MFCCs.
+    3. **Standardize** each column (z-score: zero mean, unit variance) over these frames, so that the columns that vary the most (like `c0`) don't dominate the variance.
+    4. **PCA** (unsupervised, computed with SVD): project the columns onto the 2 principal components, the orthogonal directions of maximum variance.
     5. **Draw:** one point per frame, one color per group, one shape per track.
     """)
 
 
 @app.cell
 def _(Callable, MFCC_COLUMNS, TRACKS, frames, np, pd, plt):
-    def plot_mfcc_pca_2d(get_label: Callable) -> dict:
-        """Reduces the MFCCs of the frames to 2 features with PCA, and draws them with one color per group.
+    def plot_frames_pca_2d(get_label: Callable, columns: list[str] = MFCC_COLUMNS) -> dict:
+        """Reduces columns of `frames` to 2 features with PCA, and draws the frames with one color per group.
 
         `get_label` takes a row of `frames` and returns the name of its group, or None (or NaN) to leave it out.
+        `columns` are the numeric columns to use, for example MFCC_COLUMNS or NORMALIZED_MFCC_COLUMNS.
+        Returns the figure, the table of points, and some info such as the share of information lost.
         """
         labels = pd.Series([get_label(row) for row in frames.itertuples()], index=frames.index, dtype=object)
         included = labels.notna()
         if not included.any():
             raise ValueError("No frame was given a group")
         points = frames[included].assign(label=labels[included])
-        values = frames.loc[included, MFCC_COLUMNS].to_numpy()
+        values = frames.loc[included, columns].to_numpy()
 
-        # Standardize each coefficient (z-score: zero mean, unit variance) over all the frames,
-        # so that c0 doesn't dominate the variance
+        # Standardize each column (z-score: zero mean, unit variance) over the included frames,
+        # so that the columns that vary the most (like c0) don't dominate the variance
         scaled = (values - values.mean(axis=0)) / values.std(axis=0)
 
-        # Unsupervised PCA (computed with SVD): project the 13 MFCCs onto the 2 principal components,
+        # Unsupervised PCA (computed with SVD): project the columns onto the 2 principal components,
         # the orthogonal directions of maximum variance
         _, spreads, directions = np.linalg.svd(scaled, full_matrices=False)
         points[["feature_1", "feature_2"]] = scaled @ directions[:2].T
@@ -551,7 +608,7 @@ def _(Callable, MFCC_COLUMNS, TRACKS, frames, np, pd, plt):
             },
         }
 
-    return (plot_mfcc_pca_2d,)
+    return (plot_frames_pca_2d,)
 
 
 @app.cell(column=4, hide_code=True)
