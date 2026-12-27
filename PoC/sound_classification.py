@@ -61,8 +61,14 @@ def _():
     MFCC_COUNT = 13
     MFCC_COLUMNS = [f"c{i}" for i in range(MFCC_COUNT)]
     NORMALIZED_MFCC_COLUMNS = [f"{column}_normalized" for column in MFCC_COLUMNS]
+    DELTA_COLUMNS = [f"{column}_delta" for column in MFCC_COLUMNS]
+    DELTA_DELTA_COLUMNS = [f"{column}_delta_delta" for column in MFCC_COLUMNS]
+    FEATURE_COLUMNS = NORMALIZED_MFCC_COLUMNS + DELTA_COLUMNS + DELTA_DELTA_COLUMNS
     return (
         CATEGORIES,
+        DELTA_COLUMNS,
+        DELTA_DELTA_COLUMNS,
+        FEATURE_COLUMNS,
         MADD_LETTERS,
         MAIN_THREE_HARAKAT,
         MEL_SETTINGS,
@@ -107,10 +113,13 @@ def _(CATEGORIES, find_gaps, get_category, pd, segments):
 
 @app.cell
 def _(
+    DELTA_COLUMNS,
+    DELTA_DELTA_COLUMNS,
     MFCC_COLUMNS,
     NORMALIZED_MFCC_COLUMNS,
     audios,
     get_frames,
+    librosa,
     np,
     segments,
     segments_by_category,
@@ -123,6 +132,12 @@ def _(
     _labeled = frames[["letter", "harakah", "madd"]].notna().any(axis=1)
     _averages = frames[_labeled].groupby("track")[MFCC_COLUMNS].mean()
     frames[NORMALIZED_MFCC_COLUMNS] = frames[MFCC_COLUMNS] - _averages.loc[frames["track"]].to_numpy()
+
+    # Speed and acceleration of the MFCCs, fitted on 9 frames. They need no normalization: a constant has no speed
+    frames[DELTA_COLUMNS] = np.concatenate([librosa.feature.delta(track_mfccs(track), axis=0) for track in audios])
+    frames[DELTA_DELTA_COLUMNS] = np.concatenate(
+        [librosa.feature.delta(track_mfccs(track), order=2, axis=0) for track in audios]
+    )
 
     frames.columns
     return (frames,)
@@ -293,6 +308,38 @@ def _(MAIN_THREE_HARAKAT, NORMALIZED_MFCC_COLUMNS, mo, plot_frames_pca_2d):
             for item in (
                 mo.md(f"**{_name}, normalized:**"),
                 plot_frames_pca_2d(_get_label, NORMALIZED_MFCC_COLUMNS)["figure"],
+            )
+        ]
+    )
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### With normalization, deltas and delta-deltas
+    """)
+
+
+@app.cell
+def _(FEATURE_COLUMNS, MAIN_THREE_HARAKAT, mo, plot_frames_pca_2d):
+    # The same 3 plots, with all 39 features
+    _groups = {
+        "alif": "alif + fathah", "fathah": "alif + fathah",
+        "waw": "waw + dammah", "dammah": "waw + dammah",
+        "yaa": "yaa + kasrah", "kasrah": "yaa + kasrah",
+    }
+    _plots = {
+        "Madd letters": lambda row: row.madd,
+        "Harakat": lambda row: row.harakah if row.harakah in MAIN_THREE_HARAKAT else None,
+        "Combined": lambda row: _groups.get(row.madd) or _groups.get(row.harakah),
+    }
+    mo.vstack(
+        [
+            item
+            for _name, _get_label in _plots.items()
+            for item in (
+                mo.md(f"**{_name}, 39 features:**"),
+                plot_frames_pca_2d(_get_label, FEATURE_COLUMNS)["figure"],
             )
         ]
     )
