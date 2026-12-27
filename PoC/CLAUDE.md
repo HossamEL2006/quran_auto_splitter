@@ -40,9 +40,11 @@ mp3 -> manual segmentation in Audacity (.aup3) -> <track>_phonemes.txt
 | `data/alhussary/alkawthar/` | **Current reference track** (basmalah + Al-Kawthar, 77 segments) |
 | `validate.py` | **Current validation logic** (marimo notebook), for any track that has a CSV. Left column: track selection, the validation and a Notes section that tracks known issues. Other columns: constants, text conversion, CSV reconstruction, diffs |
 | `data/alhussary/annahl78/` | First track (An-Nahl 16:78, 103 segments) |
+| `data/alhussary/alkafirun/` | Basmalah + Al-Kafirun, 149 segments. Labeled by Claude from the hints, **not validated yet** |
 | `templates/phoneme_labels_template.ods` | Labeling sheet with a "Play" macro, used by `labeling_sheet.py` |
 | `track_manager.py` | Marimo notebook that creates or reopens a track and goes through its steps: download, segmentation, labeling sheet, CSV export |
 | `labeling_sheet.py` | Labeling sheet and CSV export logic used by `track_manager.py` |
+| `../.claude/skills/label-phonemes/` | Skill that drafts the labels of a track from its hints and verse |
 | `downloading.ipynb`, `yt_links/` | Download source audio with yt-dlp into `downloads/` |
 | `kernel_matching.py` | Experiment (marimo notebook): slides clip spectrograms (fathah, madd-alif) over full tracks and plots the similarity curves |
 | `spectograms.ipynb` | Mel-spectrogram exploration |
