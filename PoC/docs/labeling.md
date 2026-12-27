@@ -29,6 +29,8 @@ Each track lives in `data/<reciter>/<track>/`:
 | `next_heared_letter_or_harakah` | Neighboring sound faintly heard at the end of the clip |
 | `audio_path` | Clip path relative to the track folder |
 | `additional_notes` | Free text, often explaining an anomaly |
+| `segmented_by`, `segmentation_reviewer` | Who made and who checked the segmentation. Empty if not recorded |
+| `labeled_by`, `labeling_reviewer` | Who wrote and who checked the labels: a person, or the full name of a model |
 
 The `.ods` has one more column, `play_button`, which is not exported.
 
@@ -71,7 +73,8 @@ step from its "Open track" list. `validate.py` covers steps 6 and 7.
 1. Create the project: it downloads `<track>.mp3` and writes `<track>_link.txt`.
 2. Segment it in Audacity and export the labels to `<track>_phonemes.txt`.
 3. Start step 2 in the notebook. It cuts the clips with ffmpeg and creates the `.ods` (never overwritten).
-4. Fill in the labels in LibreOffice. Enable macros for the "Play" links to work.
+4. Fill in the labels in LibreOffice. Enable macros for the "Play" links to work. The `label-phonemes` skill
+   (`../.claude/skills/label-phonemes/`) can write a first draft from the hints and the verse, to be reviewed.
 5. Start step 3 in the notebook. It refuses to export while a row has no `letter`, `harakah` or `madd`.
    To re-export later, remove the old CSV first, after checking that it has no edits that are missing
    from the `.ods`.

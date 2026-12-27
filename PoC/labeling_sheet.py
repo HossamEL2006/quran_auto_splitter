@@ -23,6 +23,10 @@ CSV_COLUMNS = [
     "next_heared_letter_or_harakah",
     "audio_path",
     "additional_notes",
+    "segmented_by",
+    "segmentation_reviewer",
+    "labeled_by",
+    "labeling_reviewer",
 ]
 
 NS = {
