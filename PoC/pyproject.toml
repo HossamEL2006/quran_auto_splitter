@@ -10,7 +10,9 @@ dependencies = [
     "numpy>=2.5.5",
     "odfpy>=1.4.1",
     "pandas>=3.1.2",
+    "pycairo>=1.29.2",
     "rapidfuzz>=4.0.1",
+    "uharfbuzz>=0.57.0",
     "yt-dlp>=2026.12.6",
 ]
 

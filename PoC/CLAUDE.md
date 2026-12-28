@@ -39,6 +39,7 @@ mp3 -> manual segmentation in Audacity (.aup3) -> <track>_phonemes.txt
 | --- | --- |
 | `data/alhussary/alkawthar/` | **Current reference track** (basmalah + Al-Kawthar, 77 segments) |
 | `validate.py` | **Current validation logic** (marimo notebook), for any track that has a CSV. Left column: track selection, the validation, the notes of the track (`notes.md`) and a button that saves everything as a PDF. Other columns: constants, text conversion, CSV reconstruction, diffs, PDF report |
+| `video_validation.py` | Marimo notebook that colors the verse in sync with the audio and exports a video to `videos/` (see [docs/video_coloring.md](docs/video_coloring.md)) |
 | `data/alhussary/annahl78/` | First track (An-Nahl 16:78, 103 segments) |
 | `data/alhussary/alkafirun/` | Basmalah + Al-Kafirun, 149 segments. Labeled by Claude from the hints, **not validated yet** |
 | `templates/phoneme_labels_template.ods` | Labeling sheet with a "Play" macro, used by `labeling_sheet.py` |

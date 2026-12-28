@@ -7,3 +7,4 @@ downloads/
 data/**/*.ods
 __pycache__/
 __marimo__/
+videos/
