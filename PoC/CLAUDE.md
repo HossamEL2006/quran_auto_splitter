@@ -38,7 +38,7 @@ mp3 -> manual segmentation in Audacity (.aup3) -> <track>_phonemes.txt
 | Path | Role |
 | --- | --- |
 | `data/alhussary/alkawthar/` | **Current reference track** (basmalah + Al-Kawthar, 77 segments) |
-| `validate.py` | **Current validation logic** (marimo notebook), for any track that has a CSV. Left column: track selection, the validation and a Notes section that tracks known issues. Other columns: constants, text conversion, CSV reconstruction, diffs |
+| `validate.py` | **Current validation logic** (marimo notebook), for any track that has a CSV. Left column: track selection, the validation, the notes of the track (`notes.md`) and a button that saves everything as a PDF. Other columns: constants, text conversion, CSV reconstruction, diffs, PDF report |
 | `data/alhussary/annahl78/` | First track (An-Nahl 16:78, 103 segments) |
 | `data/alhussary/alkafirun/` | Basmalah + Al-Kafirun, 149 segments. Labeled by Claude from the hints, **not validated yet** |
 | `templates/phoneme_labels_template.ods` | Labeling sheet with a "Play" macro, used by `labeling_sheet.py` |
@@ -92,6 +92,7 @@ means that nothing crashed, so read the diff it prints.
   `prev_heared_letter_or_harakah`. They are also **case-sensitive**: `taa` is ت and `Taa` is ط.
 - **Existing outputs are never overwritten**: `track_manager.py` refuses to generate the `.ods` or
   `.csv` if it exists. Never delete an `.ods` to regenerate it: it holds manual labels and is gitignored.
+  Only `validation_report.pdf` can be replaced, after a confirmation in `validate.py`.
 - **Keep `.ods` and `.csv` in sync.** A label fixed only in the CSV is lost at the next export.
 - **Not in git**: `*.mp3`, `.aup3`, `data/**/*.ods`, `downloads/`. A fresh clone has labels but no audio.
 - **`alhussary_annahl78.ipynb` has stale paths** (`data/alhussary/annahl78.mp3`); the files moved to
@@ -107,7 +108,7 @@ means that nothing crashed, so read the diff it prints.
 
 - Commit messages: short, lowercase, imperative ("omit alif wasla from phonetic transcripts").
 - Name Unicode characters as constants in the Constants column of `validate.py`; avoid inline code points.
-- When an issue listed in the Notes of `validate.py` is resolved, it is struck through and marked
+- When an issue listed in the `notes.md` of a track is resolved, it is struck through and marked
   `[FIXED]` or `[IMPLEMENTED]`, not deleted.
 - The labels, segment boundaries and Quranic text are the author's manual work. Report suspected
   errors instead of changing them silently, and never alter labels just to make the diff pass.

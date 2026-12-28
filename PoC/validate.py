@@ -48,7 +48,8 @@ def _(mo, track_dropdown):
     CSV_FILE = track_dir / f"{track_dir.name}_phonemes.csv"
     # Cells that use it run again when the file is created or changed
     verse_file = mo.watch.file(track_dir / f"{track_dir.name}_uthmani_transcript.txt")
-    return CSV_FILE, verse_file
+    notes_file = mo.watch.file(track_dir / "notes.md")
+    return CSV_FILE, notes_file, verse_file
 
 
 @app.cell
@@ -80,14 +81,30 @@ def _(mo):
 def _():
     import csv
     import html
+    import os
     import re
+    import shutil
+    import subprocess
+    import tempfile
     import unicodedata
     import warnings
     from pathlib import Path
 
     from rapidfuzz.distance import Levenshtein
 
-    return Levenshtein, Path, csv, html, re, unicodedata, warnings
+    return (
+        Levenshtein,
+        Path,
+        csv,
+        html,
+        os,
+        re,
+        shutil,
+        subprocess,
+        tempfile,
+        unicodedata,
+        warnings,
+    )
 
 
 @app.cell
@@ -134,13 +151,28 @@ def _(
 def _(
     CSV_FILE,
     as_readable_string,
+    mo,
     normalize_arabic,
     phonemes_to_phonetic_transcript,
+    warnings,
 ):
-    reconstructed_transcript = phonemes_to_phonetic_transcript(CSV_FILE)
+    # The messages are kept for the PDF report, then shown here as usual
+    with (
+        warnings.catch_warnings(record=True) as _caught_warnings,
+        mo.capture_stdout() as _printed,
+    ):
+        warnings.simplefilter("always")
+        reconstructed_transcript = phonemes_to_phonetic_transcript(CSV_FILE)
+
+    reconstruction_warnings = [str(caught.message) for caught in _caught_warnings]
+    missed_sounds_text = _printed.getvalue()
+    for _message in reconstruction_warnings:
+        warnings.warn(_message)
+    print(missed_sounds_text, end="")
+
     reconstructed_transcript = normalize_arabic(reconstructed_transcript)
     print(as_readable_string(reconstructed_transcript))
-    return (reconstructed_transcript,)
+    return missed_sounds_text, reconstructed_transcript, reconstruction_warnings
 
 
 @app.cell(hide_code=True)
@@ -163,6 +195,8 @@ def _(mo):
 
 @app.cell
 def _(CSV_FILE, HARAKAT_CSV, LETTERS, MADD_LETTERS, csv, warnings):
+    invalid_labels = []
+
     with open(CSV_FILE, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
         for line_num, row in enumerate(reader, start=2):
@@ -173,29 +207,31 @@ def _(CSV_FILE, HARAKAT_CSV, LETTERS, MADD_LETTERS, csv, warnings):
             next_heared_letter_or_harakah = row["next_heared_letter_or_harakah"].strip()
 
             if letter and letter not in LETTERS:
-                warnings.warn(f"Row {line_num}: Unknown letter: {letter}", UserWarning)
+                invalid_labels.append(f"Row {line_num}: Unknown letter: {letter}")
             if harakah and harakah not in HARAKAT_CSV:
-                warnings.warn(f"Row {line_num}: Unknown harakah: {harakah}", UserWarning)
+                invalid_labels.append(f"Row {line_num}: Unknown harakah: {harakah}")
             if madd and madd not in MADD_LETTERS:
-                warnings.warn(f"Row {line_num}: Unknown madd: {madd}", UserWarning)
+                invalid_labels.append(f"Row {line_num}: Unknown madd: {madd}")
             if (
                 prev_heared_letter_or_harakah
                 and prev_heared_letter_or_harakah not in LETTERS
                 and prev_heared_letter_or_harakah not in HARAKAT_CSV
             ):
-                warnings.warn(
-                    f"Row {line_num}: Unknown prev_heared_letter_or_harakah: {prev_heared_letter_or_harakah}",
-                    UserWarning,
+                invalid_labels.append(
+                    f"Row {line_num}: Unknown prev_heared_letter_or_harakah: {prev_heared_letter_or_harakah}"
                 )
             if (
                 next_heared_letter_or_harakah
                 and next_heared_letter_or_harakah not in LETTERS
                 and next_heared_letter_or_harakah not in HARAKAT_CSV
             ):
-                warnings.warn(
-                    f"Row {line_num}: Unknown next_heared_letter_or_harakah: {next_heared_letter_or_harakah}",
-                    UserWarning,
+                invalid_labels.append(
+                    f"Row {line_num}: Unknown next_heared_letter_or_harakah: {next_heared_letter_or_harakah}"
                 )
+
+    for invalid_label in invalid_labels:
+        warnings.warn(invalid_label)
+    return (invalid_labels,)
 
 
 @app.cell(hide_code=True)
@@ -258,7 +294,7 @@ def _(
     # or "ide" to display the diff in a more IDE-like way
 
     compare_transcripts(
-        reconstructed_transcript, true_phonetic_transcript, style="ide", dark_mode=DARK_MODE
+        reconstructed_transcript, true_phonetic_transcript, style="ide", font_size=24, dark_mode=DARK_MODE
     )
 
 
@@ -284,23 +320,81 @@ def _(mo):
     """)
 
 
+@app.cell
+def _(Path, mo, notes_file):
+    notes = Path(notes_file).read_text(encoding="utf-8").strip() if Path(notes_file).exists() else ""
+
+    mo.md(notes) if notes else mo.callout(
+        f"No notes yet. Write them in {Path(notes_file)}", kind="warn"
+    )
+    return (notes,)
+
+
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    1. The sukun of waqf still causes a conflict at every waqf.
-
-    2. [FIXED] ~~Alif madda is not handled correctly by the parsers. It should become (in the phonetic transcription) a hamzah followed by alif if it's at the beginning of the word; otherwise, it should become a regular alif.~~
-
-    3. [IMPLEMENTED] ~~When some letters have a shaddah on them, the segmentation process faces a problem where a segment must be reserved for full silence. For example, in the word "لِرَبِّكَ", the shaddah on the baa is not pronounced by making the sound "bbbbb" for a long duration (it's impossible; even if you try, the sound only comes out at the end). For the letter baa, the shaddah is instead emphasised by a little moment of silence before pronouncing the "b" sound (where you typically hold your breath).~~
-
-        ~~On the contrary, when pronouncing the shaddah on the lam letter in the word "ٱللَّهِ" for example, there's a small duration where you make the sound "lllll", and that's what emphasises the shaddah.~~
-
-        ~~So far, we only encountered the shaddah of the second case, and so in the segmentation and labeling process, we were reserving a row just for the "lllll" sound, that we label with a "sokon (shaddah)" harakah, and then segment the actual harakah into its own row. We can no longer do that with this example since the "sokon (shaddah)" part is total silence. A solution might be to add a "silence (shaddah)" option to the CSV to label these moments of silence due to shaddah.~~
-
-        ~~These are all the letters that face the same issue: ء، ب، ت، د، ض، ط، ك، ق.~~
-
-    4. [FIXED] ~~The alif wasla in the word "وَٱنۡحَرۡ" was not omitted by the imlaei_to_phonetic_transcript function.~~
+    ## PDF report
     """)
+
+
+@app.cell
+def _(CSV_FILE, Path, mo, verse_file):
+    mo.stop(not Path(verse_file).exists())
+
+    report_file = CSV_FILE.with_name("validation_report.pdf")
+    report_button = mo.ui.run_button(label="Generate the PDF report")
+    overwrite_button = mo.ui.run_button(label="Overwrite it", kind="danger")
+    report_button
+    return overwrite_button, report_button, report_file
+
+
+@app.cell
+def _(
+    UTHMANI_TRANSCRIPT,
+    build_report_html,
+    imlaei_transcript,
+    invalid_labels,
+    missed_sounds_text,
+    mo,
+    notes,
+    overwrite_button,
+    reconstructed_transcript,
+    reconstruction_warnings,
+    report_button,
+    report_file,
+    save_html_as_pdf,
+    true_phonetic_transcript,
+):
+    mo.stop(not report_button.value and not overwrite_button.value)
+    mo.stop(
+        report_file.exists() and not overwrite_button.value,
+        mo.callout(
+            mo.vstack([mo.md(f"`{report_file.name}` already exists for this track."), overwrite_button]),
+            kind="warn",
+        ),
+    )
+
+    try:
+        save_html_as_pdf(
+            build_report_html(
+                track_name=f"{report_file.parent.parent.name}/{report_file.parent.name}",
+                uthmani_transcript=UTHMANI_TRANSCRIPT,
+                imlaei_transcript=imlaei_transcript,
+                true_phonetic_transcript=true_phonetic_transcript,
+                reconstructed_transcript=reconstructed_transcript,
+                invalid_labels=invalid_labels,
+                reconstruction_messages=reconstruction_warnings + missed_sounds_text.splitlines(),
+                notes=notes,
+            ),
+            report_file,
+        )
+    except (OSError, RuntimeError) as error:
+        mo.stop(True, mo.callout(f"The report was not saved: {error}", kind="danger"))
+
+    mo.callout(
+        f"Saved to {report_file}" + ("" if notes else ". No notes yet, so it has no Notes section."),
+        kind="success" if notes else "warn",
+    )
 
 
 @app.cell(column=1, hide_code=True)
@@ -848,7 +942,7 @@ def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, html, mo):
 
 @app.cell
 def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, Levenshtein, html, mo):
-    def render_colored_arabic_diff(a: str, b: str, dark_mode: bool = False):
+    def render_colored_arabic_diff(a: str, b: str, font_size=32, dark_mode: bool = False):
         palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
         parts = []
 
@@ -874,7 +968,7 @@ def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, Levenshtein, html, mo):
                 )
 
         return mo.Html(f"""
-        <div dir="rtl" lang="ar" style="font-size: 32px; font-family: 'Amiri', 'Noto Naskh Arabic', serif; line-height: 2;">
+        <div dir="rtl" lang="ar" style="font-size: {font_size}px; font-family: 'Amiri', 'Noto Naskh Arabic', serif; line-height: 2;">
             {"".join(parts)}
         </div>
         """)
@@ -884,7 +978,7 @@ def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, Levenshtein, html, mo):
 
 @app.cell
 def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, Levenshtein, html, mo):
-    def render_ide_style_arabic_diff(a: str, b: str, dark_mode: bool = False):
+    def render_ide_style_arabic_diff(a: str, b: str, font_size=32, dark_mode: bool = False):
         palette = DARK_MODE_PALETTE if dark_mode else LIGHT_MODE_PALETTE
         parts = []
 
@@ -923,7 +1017,7 @@ def _(DARK_MODE_PALETTE, LIGHT_MODE_PALETTE, Levenshtein, html, mo):
                 )
 
         return mo.Html(f"""
-        <div dir="rtl" lang="ar" style="font-size: 32px; font-family: 'Amiri', 'Noto Naskh Arabic', serif; line-height: 2.2;">
+        <div dir="rtl" lang="ar" style="font-size: {font_size}px; font-family: 'Amiri', 'Noto Naskh Arabic', serif; line-height: 2.2;">
             {"".join(parts)}
         </div>
         """)
@@ -980,7 +1074,7 @@ def _(
     render_ide_style_arabic_diff,
 ):
     def compare_transcripts(
-        reconstructed_transcript, true_phonetic_transcript, style="simple", dark_mode=False
+        reconstructed_transcript, true_phonetic_transcript, style="simple", font_size=32, dark_mode=False
     ):
         """
         Compare two phonetic transcripts and render the differences in a visually appealing way.
@@ -1000,23 +1094,23 @@ def _(
             [
                 mo.md("#### Reconstructed phonetic transcript from CSV"),
                 render_html_arabic(
-                    reconstructed_transcript, font_size=32, dark_mode=dark_mode
+                    reconstructed_transcript, font_size=font_size, dark_mode=dark_mode
                 ),
                 mo.md("#### Generated phonetic transcript from verse"),
                 render_html_arabic(
-                    true_phonetic_transcript, font_size=32, dark_mode=dark_mode
+                    true_phonetic_transcript, font_size=font_size, dark_mode=dark_mode
                 ),
                 mo.md(
                     "#### Changes to make to the CSV-reconstructed transcript to match the verse one"
                 ),
                 render_diff_function(
-                    reconstructed_transcript, true_phonetic_transcript, dark_mode=dark_mode
+                    reconstructed_transcript, true_phonetic_transcript, font_size=font_size, dark_mode=dark_mode
                 ),
                 mo.md(
                     "#### Changes to make to the verse transcript to match the CSV-reconstructed one"
                 ),
                 render_diff_function(
-                    true_phonetic_transcript, reconstructed_transcript, dark_mode=dark_mode
+                    true_phonetic_transcript, reconstructed_transcript, font_size=font_size, dark_mode=dark_mode
                 ),
             ]
         )
@@ -1507,6 +1601,160 @@ def _(
         return reconstructed_transcript
 
     return (phonemes_to_phonetic_transcript,)
+
+
+@app.cell(column=5, hide_code=True)
+def _(mo):
+    mo.md(r"""
+    # PDF report
+    """)
+
+
+@app.cell
+def _():
+    REPORT_CSS = """
+    @page { size: A4; margin: 18mm; }
+    body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11pt; line-height: 1.5; color: #1f2328; }
+    h1, h2, h3, h4 { break-after: avoid; line-height: 1.25; }
+    h2 { margin-top: 2em; border-bottom: 1px solid #d0d7de; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 9pt; background: #f6f8fa; padding: 8px; }
+    .paragraph { display: block; margin: 0.5em 0; }
+    .same-page { break-inside: avoid; }
+    /* the phonetic transcripts have no spaces, so they would run off the page */
+    [dir="rtl"] { overflow-wrap: anywhere; }
+    """
+    return (REPORT_CSS,)
+
+
+@app.cell
+def _(
+    REPORT_CSS,
+    as_readable_string,
+    compare_transcripts,
+    html,
+    mo,
+    print_readable_diff,
+    render_html_arabic,
+    render_letters_without_harakat,
+):
+    def build_report_html(
+        track_name: str,
+        uthmani_transcript: str,
+        imlaei_transcript: str,
+        true_phonetic_transcript: str,
+        reconstructed_transcript: str,
+        invalid_labels: list[str],
+        reconstruction_messages: list[str],
+        notes: str,
+    ) -> str:
+        def text_block(text: str) -> str:
+            return f"<pre>{html.escape(text)}</pre>"
+
+        with mo.capture_stdout() as text_diff:
+            print_readable_diff(reconstructed_transcript, true_phonetic_transcript)
+
+        parts = [
+            f"<h1>Validation report: {html.escape(track_name)}</h1>",
+            "<h2>Transcripts of the recitation</h2>",
+            "<h3>Uthmani</h3>",
+            render_html_arabic(uthmani_transcript, font_size=24).text,
+            "<h3>Imlaei</h3>",
+            render_html_arabic(imlaei_transcript, font_size=24).text,
+            "<h2>Transcripts in readable characters</h2>",
+            "<h3>Uthmani</h3>",
+            text_block(as_readable_string(uthmani_transcript)),
+            "<h3>Imlaei</h3>",
+            text_block(as_readable_string(imlaei_transcript)),
+            "<h3>Phonetic, generated from the verse</h3>",
+            text_block(as_readable_string(true_phonetic_transcript)),
+            "<h3>Phonetic, reconstructed from the CSV</h3>",
+            text_block(as_readable_string(reconstructed_transcript)),
+            "<h3>Warnings during the reconstruction</h3>",
+            text_block("\n".join(reconstruction_messages) or "No warnings."),
+            "<h2>Test 1: Labels in the CSV are valid</h2>",
+            text_block("\n".join(invalid_labels) or "All the labels are valid."),
+            "<h2>Test 2: Missing harakat</h2>",
+            "<p>The letters without harakat are in red.</p>",
+            "<h3>Transcript from the CSV</h3>",
+            render_letters_without_harakat(reconstructed_transcript, font_size=24).text,
+            "<h3>Actual verse</h3>",
+            render_letters_without_harakat(imlaei_transcript, font_size=24).text,
+            '<div class="same-page">',
+            "<h2>Test 3: Character by character comparison</h2>",
+            compare_transcripts(
+                reconstructed_transcript, true_phonetic_transcript, style="ide", font_size=24
+            ).text,
+            "</div>",
+            "<h4>List of the differences (a: from the CSV, b: from the verse)</h4>",
+            text_block(text_diff.getvalue()),
+        ]
+        if notes:
+            parts += ["<h2>Notes</h2>", mo.md(notes).text]
+
+        return f"""<!doctype html>
+        <html lang="en">
+        <head>
+            <meta charset="utf-8">
+            <title>Validation report: {html.escape(track_name)}</title>
+            <style>{REPORT_CSS}</style>
+        </head>
+        <body>{"".join(parts)}</body>
+        </html>"""
+
+    return (build_report_html,)
+
+
+@app.cell
+def _(Path, os, shutil, subprocess, tempfile):
+    def find_browser() -> str:
+        for name in ("chrome", "google-chrome", "chromium", "msedge"):
+            if path := shutil.which(name):
+                return path
+
+        for program in ("Google/Chrome/Application/chrome.exe", "Microsoft/Edge/Application/msedge.exe"):
+            for variable in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+                path = Path(os.environ.get(variable, ""), program)
+                if path.exists():
+                    return str(path)
+
+        raise RuntimeError("Chrome or Edge is needed to create the PDF, and neither was found.")
+
+    def save_html_as_pdf(page: str, pdf_file: Path) -> None:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp_dir:
+            html_file = Path(temp_dir, "report.html")
+            temp_pdf = Path(temp_dir, "report.pdf")
+            html_file.write_text(page, encoding="utf-8")
+
+            try:
+                subprocess.run(
+                    [
+                        find_browser(),
+                        "--headless",
+                        "--disable-gpu",
+                        "--no-pdf-header-footer",
+                        # a separate profile, so that it also works while the browser is open
+                        f"--user-data-dir={Path(temp_dir, 'profile')}",
+                        f"--print-to-pdf={temp_pdf}",
+                        html_file.as_uri(),
+                    ],
+                    capture_output=True,
+                    timeout=60,
+                )
+            except subprocess.TimeoutExpired:
+                raise RuntimeError("the browser took too long to create the PDF.") from None
+
+            # the browser can fail without an error code
+            if not temp_pdf.exists():
+                raise RuntimeError("the browser did not create the PDF.")
+
+            try:
+                shutil.copyfile(temp_pdf, pdf_file)
+            except PermissionError:
+                raise RuntimeError(
+                    f"{pdf_file.name} cannot be written. Close it if it is open in a PDF reader."
+                ) from None
+
+    return (save_html_as_pdf,)
 
 
 if __name__ == "__main__":

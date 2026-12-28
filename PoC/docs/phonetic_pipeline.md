@@ -52,7 +52,7 @@ Pass `dark_mode=True` to the display functions if the editor uses a dark theme.
 
 The rules cover the two verses labeled so far. Expect to extend them for each new track.
 
-Listed as open in `validate.py`:
+Listed as open in `data/alhussary/alkawthar/notes.md`:
 
 - **Waqf**: stopping on a word turns its last vowel into a sukun. The verse side ignores this, so
   each stop gives one expected difference.
