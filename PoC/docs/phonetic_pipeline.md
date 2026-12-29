@@ -16,8 +16,9 @@ hamzah always written ء, tanwin written as a vowel + نْ, and some tajweed rul
 
 **`uthmani_to_imlaei(text, add_omitted_sukun=True, keep_alif_wasla=False)`** converts Quranic
 spelling to standard spelling: removes stop signs, resolves the dagger alif and hamzah forms, and adds
-the sukun that Uthmani script omits before merged letters. `keep_alif_wasla=True` is needed for the
-next step to drop a silent ٱ that is not part of "ال", as in وَٱنۡحَرۡ. `validate.py` uses it.
+the sukun that Uthmani script omits on ن and م because of tajweed rules (idgham, iqlab, ikhfa).
+`keep_alif_wasla=True` is needed for the next step to drop a silent ٱ that is not part of "ال", as in
+وَٱنۡحَرۡ. `validate.py` uses it.
 
 **`imlaei_to_phonetic_transcript(text, include_non_sakina_rules=True)`** applies, in this order:
 
@@ -28,7 +29,8 @@ next step to drop a silent ٱ that is not part of "ال", as in وَٱنۡحَر
 5. Expand tanwin
 6. آ becomes ء + ا at the start of a word, otherwise ا
 7. Remove spaces, so that the next rules work across words
-8. نْ is dropped before ي ر م ل و ن (idgham) and becomes مْ before ب (iqlab)
+8. نْ is dropped before ي ر م ل و ن (idgham) and becomes مْ before ب (iqlab). In ikhfa it stays نْ,
+   like the `non` + `sokon` of the labels
 
 The order matters: steps 1, 3 and 6 need word boundaries, step 8 needs them gone, and step 8 also
 relies on the نْ produced by step 5.
@@ -67,5 +69,4 @@ Observed by running the converter on other words (not present in the current tra
 | بِٱلۡحَقِّ, بِٱللَّهِ | "ال" is handled after و and ف only, so after other prefixes the ا (and, for sun letters, the ل) remains |
 | لِلَّهِ | The long alif of الله is not added in this form |
 | فِي ٱلۡأَرۡضِ | A long vowel before a silent alif wasla is not shortened |
-| مِن شَرِّ | ikhfa has no rule: the ن is kept, without a sukun |
 | مَن يَقُولُ | The ن is dropped, but nothing marks the merged letter as lengthened (no shaddah) |

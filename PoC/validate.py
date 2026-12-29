@@ -721,12 +721,34 @@ def _(DAMMAH, FATHAH, KASRAH, LETTERS):
         LETTERS["non"],  # ن
     }
 
+    NON_SAKINA_IKHFA_LETTERS = {
+        LETTERS["sad"],   # ص
+        LETTERS["thal"],  # ذ
+        LETTERS["thaa"],  # ث
+        LETTERS["kaf"],   # ك
+        LETTERS["jim"],   # ج
+        LETTERS["shin"],  # ش
+        LETTERS["9af"],   # ق
+        LETTERS["sin"],   # س
+        LETTERS["dal"],   # د
+        LETTERS["Taa"],   # ط
+        LETTERS["zay"],   # ز
+        LETTERS["faa"],   # ف
+        LETTERS["taa"],   # ت
+        LETTERS["dad"],   # ض
+        LETTERS["Daa"],   # ظ
+    }
+
     HARAKAH_OF_MADD_LETTER = {
         LETTERS["alif"]: FATHAH,
         LETTERS["waw"]: DAMMAH,
         LETTERS["yaa"]: KASRAH,
     }
-    return HARAKAH_OF_MADD_LETTER, NON_SAKINA_IDGHAM_LETTERS
+    return (
+        HARAKAH_OF_MADD_LETTER,
+        NON_SAKINA_IDGHAM_LETTERS,
+        NON_SAKINA_IKHFA_LETTERS,
+    )
 
 
 @app.cell(hide_code=True)
@@ -1154,6 +1176,7 @@ def _(
     HARAKAT_REGEX,
     LETTERS,
     NON_SAKINA_IDGHAM_LETTERS,
+    NON_SAKINA_IKHFA_LETTERS,
     QURANIC_ANNOTATIONS_RANGE,
     QURANIC_SUKUN,
     SHADDAH,
@@ -1218,6 +1241,7 @@ def _(
             harakat = HARAKAT_REGEX.strip("[]")
             marks = harakat + SOKON + SHADDAH
             idgham = "".join(NON_SAKINA_IDGHAM_LETTERS)
+            ikhfa = "".join(NON_SAKINA_IKHFA_LETTERS)
 
             # Mim + mim (idgham al-mutamathilayn): add sukun to 1st mim,
             # keep vowel on 2nd mim, drop shadda from 2nd mim
@@ -1235,6 +1259,12 @@ def _(
             # Nun sakinah idgham: unmarked nun before idgham letter -> add sukun to nun
             text = re.sub(
                 rf"{non}(?![{marks}])(\s*[{idgham}])",
+                rf"{non}{SOKON}\1",
+                text,
+            )
+            # Nun sakinah ikhfa: unmarked nun before ikhfa letter -> add sukun to nun
+            text = re.sub(
+                rf"{non}(?![{marks}])(\s*[{ikhfa}])",
                 rf"{non}{SOKON}\1",
                 text,
             )
